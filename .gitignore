@@ -1,0 +1,4 @@
+node_modules/
+media/webview.js
+test/test.stl
+*.vsix

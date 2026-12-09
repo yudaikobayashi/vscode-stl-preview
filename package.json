@@ -1,0 +1,28 @@
+{
+  "name": "stl-live-viewer",
+  "displayName": "STL Live Viewer",
+  "description": "STL viewer that reloads automatically when the file changes, keeping the camera.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "main": "./src/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "stlLive.viewer",
+        "displayName": "STL Live Viewer",
+        "selector": [{ "filenamePattern": "*.stl" }],
+        "priority": "default"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/webview.js --bundle --format=iife --minify --outfile=media/webview.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}
