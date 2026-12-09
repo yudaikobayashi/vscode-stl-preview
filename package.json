@@ -2,7 +2,7 @@
   "name": "stl-preview",
   "displayName": "STL Preview",
   "description": "Lightweight STL viewer that reloads automatically",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "publisher": "yudaikobayashi",
   "license": "MIT",
   "icon": "icon.png",
