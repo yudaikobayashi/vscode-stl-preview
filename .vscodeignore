@@ -1,0 +1,6 @@
+node_modules/**
+src/webview.js
+test/**
+.gitignore
+**/*.vsix
+local/**

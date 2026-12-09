@@ -1,24 +1,51 @@
 {
-  "name": "stl-live-viewer",
-  "displayName": "STL Live Viewer",
-  "description": "STL viewer that reloads automatically when the file changes, keeping the camera.",
-  "version": "0.1.0",
-  "publisher": "local",
-  "private": true,
-  "engines": { "vscode": "^1.80.0" },
+  "name": "stl-preview",
+  "displayName": "STL Preview",
+  "description": "Lightweight STL viewer that reloads automatically",
+  "version": "0.0.0",
+  "publisher": "yudaikobayashi",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yudaikobayashi/vscode-stl-preview"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
   "main": "./src/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "customEditors": [
       {
-        "viewType": "stlLive.viewer",
-        "displayName": "STL Live Viewer",
-        "selector": [{ "filenamePattern": "*.stl" }],
+        "viewType": "stlPreview.viewer",
+        "displayName": "STL Preview",
+        "selector": [
+          {
+            "filenamePattern": "*.stl"
+          },
+          {
+            "filenamePattern": "*.STL"
+          }
+        ],
         "priority": "default"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "STL Preview",
+      "properties": {
+        "stlPreview.replaceTextEditor": {
+          "type": "boolean",
+          "default": true,
+          "description": "When an .stl file is opened in the text editor by another tool (for example a chat link), switch it to STL Preview. Reopening with the text editor yourself is always respected."
+        }
+      }
+    }
   },
   "scripts": {
+    "vscode:prepublish": "npm run build",
     "build": "esbuild src/webview.js --bundle --format=iife --minify --outfile=media/webview.js"
   },
   "devDependencies": {

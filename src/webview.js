@@ -51,13 +51,18 @@ button.on{background:var(--on)}
 .sw:hover{filter:brightness(1.1)}
 .sw.on{outline:2px solid var(--vscode-focusBorder,#007fd4);outline-offset:1px}
 .swatches input{width:22px;height:20px;padding:0;border:0;background:none;cursor:pointer}
-#info{position:absolute;bottom:6px;left:10px;color:var(--muted);font-size:11px;white-space:pre;pointer-events:none}`;
+#info{position:absolute;bottom:6px;left:10px;color:var(--muted);font-size:11px;white-space:pre;pointer-events:none}
+#spinner{position:absolute;left:50%;top:50%;width:28px;height:28px;margin:-14px;border-radius:50%;
+  border:3px solid var(--border);border-top-color:var(--fg);animation:spin .8s linear infinite;display:none}
+#spinner.show{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}`;
 document.head.append(style);
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const bar = el('div', { id: 'bar' });
 const info = el('div', { id: 'info' });
-document.body.append(bar, info);
+const spinner = el('div', { id: 'spinner' });
+document.body.append(bar, info, spinner);
 
 let openMenu = null;
 function closeMenu() { if (openMenu) { openMenu.menu.classList.remove('show'); openMenu.btn.classList.remove('open'); openMenu = null; } }
@@ -236,7 +241,7 @@ function buildEdges() {
 function buildGrid() {
   if (grid) { scene.remove(grid); grid.geometry.dispose(); }
   const s = Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
-  const step = Math.pow(10, Math.floor(Math.log10(Math.max(s, 1))));
+  const step = Math.pow(10, Math.round(Math.log10(Math.max(s, 1) / 10))); // about 10 cells across
   const n = Math.ceil((s * 1.5) / step) + 2;
   grid = dark ? new THREE.GridHelper(n * step, n, 0x555555, 0x3a3a3a) : new THREE.GridHelper(n * step, n, 0xbbbbbb, 0xdddddd);
   grid.rotation.x = Math.PI / 2;
@@ -357,13 +362,38 @@ function stamp(ms) {
   return t.toDateString() === new Date().toDateString() ? time : `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${time}`;
 }
 
-function load(bytes, reload, name, mtime) {
-  if (typeof bytes === 'string') bytes = Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0)); // older host
+let loadSeq = 0;
+async function load(m) {
+  const id = ++loadSeq;
+  const { reload, name, mtime } = m;
+  if (!reload) info.textContent = `Loading ${name}…`;
+  clearTimeout(firstSpin);
+  const spinTimer = setTimeout(() => spinner.classList.add('show'), 1000);
+  const done = () => { clearTimeout(spinTimer); if (id === loadSeq) spinner.classList.remove('show'); };
   let geom;
   try {
-    geom = new STLLoader().parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-    if (!geom.attributes.position || geom.attributes.position.count === 0) throw new Error('empty');
-  } catch { vscode.postMessage({ type: 'parseError' }); return; }
+    let buf;
+    if (m.url) {
+      const res = await fetch(m.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      buf = await res.arrayBuffer();
+    } else { // older host sends the bytes
+      const b = typeof m.data === 'string' ? Uint8Array.from(atob(m.data), (c) => c.charCodeAt(0)) : m.data;
+      buf = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+    }
+    if (id !== loadSeq) return done();
+    // Parsing blocks the page, so a timer can't fire during it: show the spinner up front for big files.
+    if (buf.byteLength > 10e6) spinner.classList.add('show');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    geom = new STLLoader().parse(buf);
+    if (!geom.attributes.position || geom.attributes.position.count === 0) throw new Error('No triangles');
+  } catch (err) {
+    done();
+    info.textContent = `${name}    Could not load: ${err?.message || err}`;
+    vscode.postMessage({ type: 'parseError' });
+    return;
+  }
+  done();
   geom.computeVertexNormals();
   geom.computeBoundingBox();
   box = geom.boundingBox;
@@ -379,6 +409,7 @@ function load(bytes, reload, name, mtime) {
   const tris = (geom.attributes.position.count / 3).toLocaleString();
   info.textContent = `${name}    ${d.x.toFixed(2)} × ${d.y.toFixed(2)} × ${d.z.toFixed(2)} mm    ${tris} tris    Modified ${stamp(mtime || Date.now())}`;
 
+  vscode.postMessage({ type: 'loaded' });
   if (reload) render();
   else {
     setOrtho(false);
@@ -390,9 +421,11 @@ function load(bytes, reload, name, mtime) {
 window.addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'settings') { settings = { ...DEFAULTS, ...m.settings }; vscode.setState({ settings }); applySettings(); }
-  if (m.type === 'load') load(m.data, m.reload, m.name, m.mtime);
+  if (m.type === 'load') load(m);
 });
 
+// The host may take a while to read a big file before anything arrives.
+const firstSpin = setTimeout(() => spinner.classList.add('show'), 1000);
 resize();
 applySettings();
 vscode.postMessage({ type: 'ready' });
